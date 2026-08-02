@@ -1,11 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Note, type Template } from '@/lib/db';
 
+const generateId = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  // Fallback for non-secure contexts (like mobile local IP testing)
+  return Date.now().toString(36) + Math.random().toString(36).substring(2);
+};
+
 export function useNotes() {
   const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray());
 
   const addNote = async (note: Omit<Note, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const id = crypto.randomUUID();
+    const id = generateId();
     const now = Date.now();
     await db.notes.add({ ...note, id, createdAt: now, updatedAt: now });
     return id;
@@ -26,7 +34,7 @@ export function useTemplates() {
   const templates = useLiveQuery(() => db.templates.orderBy('updatedAt').reverse().toArray());
 
   const addTemplate = async (template: Omit<Template, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const id = crypto.randomUUID();
+    const id = generateId();
     const now = Date.now();
     await db.templates.add({ ...template, id, createdAt: now, updatedAt: now });
     return id;

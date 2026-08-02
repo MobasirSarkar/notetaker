@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useNotes } from '@/lib/hooks';
 import type { Note } from '@/lib/db';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -15,6 +16,7 @@ export default function Notes() {
   const { notes, addNote, updateNote, deleteNote } = useNotes();
   const location = useLocation();
   const [activeNoteId, setActiveNoteId] = useState<string | null>(location.state?.openNoteId || null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // Clear the location state so it doesn't reopen on refresh
   useEffect(() => {
@@ -33,11 +35,15 @@ export default function Notes() {
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('Delete this note?')) {
-      deleteNote(id);
-      if (activeNoteId === id) setActiveNoteId(null);
-      toast.info('Note deleted');
-    }
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteId) return;
+    deleteNote(deleteId);
+    if (activeNoteId === deleteId) setActiveNoteId(null);
+    toast.info('Note deleted');
+    setDeleteId(null);
   };
 
   if (activeNote) {
@@ -51,8 +57,18 @@ export default function Notes() {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-muted/20">
-      <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between">
+    <div className="flex flex-col h-full min-h-0 bg-muted/20 relative">
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        title="Delete this note?"
+        description="This action cannot be undone. This will permanently delete your note from local storage."
+        onConfirm={confirmDelete}
+        confirmText="Delete"
+        destructive
+      />
+
+      <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between shadow-sm">
         <h1 className="text-2xl font-bold tracking-tight">Notes</h1>
         <Button size="icon" variant="ghost" onClick={handleCreate}>
           <Plus className="w-5 h-5" />

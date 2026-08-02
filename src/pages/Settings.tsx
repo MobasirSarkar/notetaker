@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 export default function Settings() {
   const [endpoint, setEndpoint] = useState('');
@@ -13,6 +14,7 @@ export default function Settings() {
   const [accessKey, setAccessKey] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [showRestoreAlert, setShowRestoreAlert] = useState(false);
 
   useEffect(() => {
     const creds = localStorage.getItem('s3_creds');
@@ -89,10 +91,15 @@ export default function Settings() {
   };
 
   const handleRestore = async () => {
-    const client = getS3Client();
-    if (!client) return;
+    setShowRestoreAlert(true);
+  };
 
-    if (!confirm('This will OVERWRITE all local data with the cloud backup. Proceed?')) return;
+  const confirmRestore = async () => {
+    const client = getS3Client();
+    if (!client) {
+      setShowRestoreAlert(false);
+      return;
+    }
 
     setIsSyncing(true);
     try {
@@ -125,6 +132,16 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col h-full bg-muted/20">
+      <ConfirmDialog
+        open={showRestoreAlert}
+        onOpenChange={setShowRestoreAlert}
+        title="Restore from Cloud?"
+        description={<>This will <strong>OVERWRITE</strong> all local notes and templates with the snapshot from your cloud backup. This action cannot be undone.</>}
+        onConfirm={confirmRestore}
+        confirmText="Proceed and Overwrite"
+        destructive
+      />
+
       <div className="p-4 bg-background border-b border-border sticky top-0 z-10">
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
       </div>

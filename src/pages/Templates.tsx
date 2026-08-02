@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 export default function Templates() {
   const { templates, addTemplate, updateTemplate, deleteTemplate } = useTemplates();
@@ -26,6 +27,7 @@ export default function Templates() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [tagsInput, setTagsInput] = useState('');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // Extract unique tags
   const allTags = Array.from(new Set(templates?.flatMap((t) => t.tags) || [])).sort();
@@ -57,10 +59,14 @@ export default function Templates() {
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('Delete this template?')) {
-      deleteTemplate(id);
-      toast.info('Template deleted');
-    }
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteId) return;
+    deleteTemplate(deleteId);
+    toast.info('Template deleted');
+    setDeleteId(null);
   };
 
   const handleSave = async () => {
@@ -83,6 +89,16 @@ export default function Templates() {
 
   return (
     <div className="flex flex-col h-full bg-muted/20">
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        title="Delete this template?"
+        description="This action cannot be undone. This will permanently delete your template."
+        onConfirm={confirmDelete}
+        confirmText="Delete"
+        destructive
+      />
+
       <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Templates</h1>
         <Button size="icon" variant="ghost" onClick={openNewDialog}>
