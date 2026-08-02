@@ -1,0 +1,16 @@
+
+import { Outlet } from 'react-router-dom';
+import { BottomDock } from '@/components/BottomDock';
+import { Toaster } from '@/components/ui/sonner';
+
+export default function AppLayout() {
+  return (
+    <div className="flex flex-col min-h-[100dvh] w-full max-w-md mx-auto bg-background text-foreground relative shadow-sm border-x border-border/50">
+      <main className="flex-1 flex flex-col relative w-full h-full">
+        <Outlet />
+      </main>
+      <BottomDock />
+      <Toaster />
+    </div>
+  );
+}
