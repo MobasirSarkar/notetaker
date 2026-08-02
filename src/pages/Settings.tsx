@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 export default function Settings() {
@@ -179,9 +180,7 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      <div className="p-4 bg-background border-b border-border sticky top-0 z-10">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-      </div>
+      <PageHeader title="Settings" />
 
       <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-8">
         

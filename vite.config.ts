@@ -12,8 +12,8 @@ export default defineConfig({
         VitePWA({
             registerType: 'autoUpdate',
             manifest: {
-                name: 'Notetaker PWA',
-                short_name: 'Notes',
+        name: 'NoteTaker',
+        short_name: 'NoteTaker',
                 theme_color: '#ffffff',
                 background_color: '#ffffff',
                 display: 'standalone',

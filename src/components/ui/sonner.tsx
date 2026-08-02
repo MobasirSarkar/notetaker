@@ -36,7 +36,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
+          success: "group-[.toaster]:!bg-emerald-50 group-[.toaster]:!text-emerald-500 group-[.toaster]:!border-emerald-200 dark:group-[.toaster]:!bg-emerald-500/10 dark:group-[.toaster]:!border-emerald-500/20",
+          error: "group-[.toaster]:!bg-rose-50 group-[.toaster]:!text-rose-500 group-[.toaster]:!border-rose-200 dark:group-[.toaster]:!bg-rose-500/10 dark:group-[.toaster]:!border-rose-500/20",
+          warning: "group-[.toaster]:!bg-amber-50 group-[.toaster]:!text-amber-500 group-[.toaster]:!border-amber-200 dark:group-[.toaster]:!bg-amber-500/10 dark:group-[.toaster]:!border-amber-500/20",
+          info: "group-[.toaster]:!bg-blue-50 group-[.toaster]:!text-blue-500 group-[.toaster]:!border-blue-200 dark:group-[.toaster]:!bg-blue-500/10 dark:group-[.toaster]:!border-blue-500/20",
         },
       }}
       {...props}

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useNotes } from '@/lib/hooks';
 import type { Note } from '@/lib/db';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 import { BlockNoteView } from "@blocknote/mantine";
@@ -68,12 +69,10 @@ export default function Notes() {
         destructive
       />
 
-      <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight">Notes</h1>
-        <Button size="icon" variant="ghost" onClick={handleCreate}>
-          <Plus className="w-5 h-5" />
-        </Button>
-      </div>
+      <PageHeader
+        title="Notes"
+        action={<Button size="icon" variant="ghost" onClick={handleCreate}><Plus className="w-5 h-5" /></Button>}
+      />
 
       <div className="flex-1 overflow-y-auto p-4 pb-24">
         {notes?.length === 0 ? (

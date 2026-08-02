@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import { Plus, Edit, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTemplates } from '@/lib/hooks';
@@ -17,6 +17,12 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PageHeader } from '@/components/PageHeader';
+
+const parseTags = (input: string) => input
+  .split(',')
+  .map((tag) => tag.trim().toLowerCase())
+  .filter((tag) => tag.length > 0);
 
 export default function Templates() {
   const { templates, addTemplate, updateTemplate, deleteTemplate } = useTemplates();
@@ -32,7 +38,7 @@ export default function Templates() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize textarea to fit content and eliminate nested scrolling on mobile
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isDialogOpen && textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
@@ -82,10 +88,7 @@ export default function Templates() {
   const handleSave = async () => {
     if (!content.trim()) return;
     
-    const tags = tagsInput
-      .split(',')
-      .map((tag) => tag.trim().toLowerCase())
-      .filter((tag) => tag.length > 0);
+    const tags = parseTags(tagsInput);
 
     if (editingId) {
       await updateTemplate(editingId, { content, tags });
@@ -109,12 +112,10 @@ export default function Templates() {
         destructive
       />
 
-      <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Templates</h1>
-        <Button size="icon" variant="ghost" onClick={openNewDialog}>
-          <Plus className="w-5 h-5" />
-        </Button>
-      </div>
+      <PageHeader
+        title="Templates"
+        action={<Button size="icon" variant="ghost" onClick={openNewDialog}><Plus className="w-5 h-5" /></Button>}
+      />
 
       {allTags.length > 0 && (
         <div className="bg-background border-b border-border py-2">

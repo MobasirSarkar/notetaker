@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Search as SearchIcon, FileText, Copy, ChevronRight } from 'lucide-react';
 import { useNotes, useTemplates } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/PageHeader';
 import { useNavigate } from 'react-router-dom';
 
 export default function Search() {
@@ -42,18 +43,18 @@ export default function Search() {
 
   return (
     <div className="flex flex-col h-full bg-muted/20">
-      <div className="p-4 bg-background border-b border-border sticky top-0 z-10">
-        <div className="relative">
-          <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input 
-            placeholder="Search notes and templates..." 
-            className="pl-9 bg-muted/50 border-none"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoFocus
-          />
-        </div>
-      </div>
+      <PageHeader title="Search">
+        <div className="relative mt-2">
+            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input 
+              placeholder="Search notes and templates..." 
+              className="pl-9 bg-muted/50 border-none"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoFocus
+            />
+          </div>
+      </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-6">
         {!query.trim() ? (
