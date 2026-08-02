@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, ChevronLeft, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNotes } from '@/lib/hooks';
 import type { Note } from '@/lib/db';
+import { extractPlainText } from '@/lib/noteParser';
+import { useNoteStore } from '@/stores/noteStore';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -16,15 +18,16 @@ import "@blocknote/mantine/style.css";
 export default function Notes() {
   const { notes, addNote, updateNote, deleteNote } = useNotes();
   const location = useLocation();
-  const [activeNoteId, setActiveNoteId] = useState<string | null>(location.state?.openNoteId || null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { activeNoteId, setActiveNoteId, deleteId, setDeleteId } = useNoteStore();
 
-  // Clear the location state so it doesn't reopen on refresh
+  // If we arrived via Search with a state payload, grab it and clear it
   useEffect(() => {
     if (location.state?.openNoteId) {
-      window.history.replaceState({}, document.title);
+      setActiveNoteId(location.state.openNoteId);
+      navigate('/', { replace: true, state: {} });
     }
-  }, [location.state]);
+  }, [location.state, navigate, setActiveNoteId]);
 
   const activeNote = notes?.find(n => n.id === activeNoteId) || null;
 
@@ -83,22 +86,7 @@ export default function Notes() {
         ) : (
           <div className="flex flex-col gap-3">
             {notes?.map((note) => {
-              // Extract a plain text preview from the blocknote JSON if possible
-              let preview = "Empty Note";
-              if (note.content) {
-                try {
-                  const parsed = JSON.parse(note.content);
-                  if (Array.isArray(parsed) && parsed.length > 0) {
-                     // Get first block with text
-                     const block = parsed.find(b => b.content && b.content.length > 0);
-                     if (block) {
-                       preview = block.content.map((c: Record<string, unknown>) => c.text || '').join('') || "Note";
-                     }
-                  }
-                } catch (e) {
-                   preview = note.content; // fallback
-                }
-              }
+              const preview = extractPlainText(note.content) || "Empty Note";
 
               return (
                 <div

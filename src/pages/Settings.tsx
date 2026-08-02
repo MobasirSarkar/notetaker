@@ -1,10 +1,6 @@
 import { useState, useEffect } from 'react';
 import { CloudUpload, CloudDownload, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { db } from '@/lib/db';
-import { getS3ClientFromConfig } from '@/lib/s3';
-import { encryptConfig, decryptConfig } from '@/lib/crypto';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,26 +14,24 @@ import {
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useSyncStore } from '@/stores/syncStore';
 
 export default function Settings() {
   const [endpoint, setEndpoint] = useState('');
   const [bucket, setBucket] = useState('');
   const [accessKey, setAccessKey] = useState('');
   const [secretKey, setSecretKey] = useState('');
-  const [isSyncing, setIsSyncing] = useState(false);
-  
-  // Master Password State
   const [savePassword, setSavePassword] = useState('');
-  const [syncPassword, setSyncPassword] = useState('');
-  const [promptPasswordFor, setPromptPasswordFor] = useState<'backup' | 'restore' | null>(null);
-  const [hasSavedCreds, setHasSavedCreds] = useState(false);
-
-  const [showRestoreAlert, setShowRestoreAlert] = useState(false);
+  
+  const { 
+    hasSavedCreds, isSyncing, promptPasswordFor, syncPassword, showRestoreAlert,
+    checkHasCreds, setPromptPasswordFor, setSyncPassword, setShowRestoreAlert,
+    saveCredentials, executeSync
+  } = useSyncStore();
 
   useEffect(() => {
-    const creds = localStorage.getItem('s3_creds');
-    setHasSavedCreds(!!creds);
-  }, []);
+    checkHasCreds();
+  }, [checkHasCreds]);
 
   const handleSaveConfig = async () => {
     if (!endpoint || !bucket || !accessKey || !secretKey || !savePassword) {
@@ -45,16 +39,8 @@ export default function Settings() {
       return;
     }
     try {
-      const payload = await encryptConfig(savePassword, {
-      endpoint,
-      bucket,
-      accessKey,
-      secretKey
-      });
-      localStorage.setItem('s3_creds', payload);
-      setHasSavedCreds(true);
+      await saveCredentials({ endpoint, bucket, accessKey, secretKey }, savePassword);
       toast.success('Credentials securely encrypted & saved!');
-      // Clear memory for safety
       setAccessKey('');
       setSecretKey('');
       setSavePassword('');
@@ -63,84 +49,12 @@ export default function Settings() {
     }
   };
 
-  const executeBackup = async (config: any) => {
-    const client = getS3ClientFromConfig(config);
-    if (!client) return;
-    setIsSyncing(true);
-    try {
-      const notes = await db.notes.toArray();
-      const templates = await db.templates.toArray();
-      const snapshot = JSON.stringify({ notes, templates });
-
-      const command = new PutObjectCommand({
-        Bucket: config.bucket,
-        Key: 'notetaker-backup.json',
-        Body: snapshot,
-        ContentType: 'application/json',
-      });
-
-      await client.send(command);
-      toast.success('Backup successful!');
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Backup failed');
-    } finally {
-      setIsSyncing(false);
-      setPromptPasswordFor(null);
-      setSyncPassword('');
-    }
-  };
-
-  const executeRestore = async (config: any) => {
-    const client = getS3ClientFromConfig(config);
-    if (!client) return;
-    setIsSyncing(true);
-    try {
-      const command = new GetObjectCommand({
-        Bucket: config.bucket,
-        Key: 'notetaker-backup.json',
-      });
-
-      const response = await client.send(command);
-      const str = await response.Body?.transformToString();
-      
-      if (!str) throw new Error('Empty response from S3');
-
-      const data = JSON.parse(str);
-      
-      await db.transaction('rw', db.notes, db.templates, async () => {
-        await db.notes.clear();
-        await db.templates.clear();
-        if (data.notes?.length) await db.notes.bulkPut(data.notes);
-        if (data.templates?.length) await db.templates.bulkPut(data.templates);
-      });
-
-      toast.success('Restore successful! Data overwritten.');
-      setPromptPasswordFor(null);
-      setSyncPassword('');
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : 'Restore failed');
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
   const handleSyncSubmit = async () => {
-    const creds = localStorage.getItem('s3_creds');
-    if (!creds) return;
-    
     try {
-      const config = await decryptConfig(syncPassword, creds);
-      
-      if (promptPasswordFor === 'backup') {
-        await executeBackup(config);
-      } else if (promptPasswordFor === 'restore') {
-        // We don't execute restore directly, we trigger the Confirm warning first
-        // Wait, the confirm warning should happen BEFORE we ask for password, or after.
-        // We'll just execute it since they typed their password.
-        await executeRestore(config);
-      }
-    } catch (e) {
-      toast.error('Invalid Master Password');
+      await executeSync();
+      toast.success(`Sync complete!`);
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Sync failed');
     }
   };
 
@@ -183,7 +97,6 @@ export default function Settings() {
       <PageHeader title="Settings" />
 
       <div className="flex-1 overflow-y-auto p-4 pb-24 space-y-8">
-        
         <div className="bg-card p-4 rounded-xl border shadow-sm space-y-4">
           <div>
             <h2 className="text-lg font-semibold">Cloud Backup (S3 / R2)</h2>
@@ -238,6 +151,7 @@ export default function Settings() {
               />
               <p className="text-xs text-muted-foreground">This password encrypts your keys locally. Do not lose it.</p>
             </div>
+
             <Button onClick={handleSaveConfig} className="w-full mt-2" variant="secondary">
               <Save className="w-4 h-4 mr-2" /> Save Config Locally
             </Button>
@@ -267,7 +181,6 @@ export default function Settings() {
             </Button>
           </div>
         </div>
-
       </div>
     </div>
   );

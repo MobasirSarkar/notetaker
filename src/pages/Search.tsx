@@ -4,12 +4,15 @@ import { useNotes, useTemplates } from '@/lib/hooks';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/PageHeader';
 import { useNavigate } from 'react-router-dom';
+import { extractPlainText } from '@/lib/noteParser';
+import { useNoteStore } from '@/stores/noteStore';
 
 export default function Search() {
   const [query, setQuery] = useState('');
   const { notes } = useNotes();
   const { templates } = useTemplates();
   const navigate = useNavigate();
+  const setActiveNoteId = useNoteStore((state) => state.setActiveNoteId);
 
   const results = useMemo(() => {
     if (!query.trim()) return { notes: [], templates: [] };
@@ -17,16 +20,7 @@ export default function Search() {
     const q = query.toLowerCase();
     
     const matchedNotes = (notes || []).filter(note => {
-      // Very basic text search in the json blocks
-      let text = note.content || '';
-      try {
-        const parsed = JSON.parse(note.content);
-        if (Array.isArray(parsed)) {
-          text = parsed.map(b => b.content?.map?.((c: Record<string, unknown>) => c.text).join('') || '').join(' ');
-        }
-      } catch (e) {
-        // Keep raw text
-      }
+      const text = extractPlainText(note.content);
       const textMatch = text.toLowerCase().includes(q);
       const tagMatch = note.tags.some((t: string) => t.toLowerCase().includes(q));
       return textMatch || tagMatch;
@@ -71,7 +65,10 @@ export default function Search() {
                   {results.notes.map(note => (
                     <div 
                       key={note.id}
-                      onClick={() => navigate('/', { state: { openNoteId: note.id } })}
+                      onClick={() => {
+                        setActiveNoteId(note.id);
+                        navigate('/');
+                      }}
                       className="flex items-center p-3 cursor-pointer hover:bg-muted/50 active:bg-muted transition-colors"
                     >
                       <div className="p-2 bg-primary/10 text-primary rounded-md mr-3">

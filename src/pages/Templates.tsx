@@ -1,8 +1,8 @@
-import { useState, useRef, useLayoutEffect } from 'react';
+import { useRef, useLayoutEffect } from 'react';
 import { Plus, Edit, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTemplates } from '@/lib/hooks';
-import type { Template } from '@/lib/db';
+import { useTemplateStore } from '@/stores/templateStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -26,14 +26,14 @@ const parseTags = (input: string) => input
 
 export default function Templates() {
   const { templates, addTemplate, updateTemplate, deleteTemplate } = useTemplates();
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   
-  // Dialog state
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [content, setContent] = useState('');
-  const [tagsInput, setTagsInput] = useState('');
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const {
+    selectedTag, setSelectedTag,
+    isDialogOpen, setDialogOpen,
+    editingId, content, tagsInput, setForm,
+    openNewDialog, openEditDialog, closeDialog,
+    deleteId, setDeleteId
+  } = useTemplateStore();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -58,26 +58,6 @@ export default function Templates() {
     toast.success('Copied to clipboard!');
   };
 
-  const openNewDialog = () => {
-    setEditingId(null);
-    setContent('');
-    setTagsInput('');
-    setIsDialogOpen(true);
-  };
-
-  const openEditDialog = (t: Template, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setEditingId(t.id);
-    setContent(t.content);
-    setTagsInput(t.tags.join(', '));
-    setIsDialogOpen(true);
-  };
-
-  const handleDelete = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setDeleteId(id);
-  };
-
   const confirmDelete = () => {
     if (!deleteId) return;
     deleteTemplate(deleteId);
@@ -97,7 +77,7 @@ export default function Templates() {
       await addTemplate({ content, tags });
       toast.success('Template added');
     }
-    setIsDialogOpen(false);
+    closeDialog();
   };
 
   return (
@@ -159,10 +139,10 @@ export default function Templates() {
                 className="relative flex flex-col p-3 bg-card rounded-xl border shadow-sm cursor-pointer active:scale-95 transition-transform overflow-hidden group"
               >
                 <div className="absolute top-2 right-2 flex bg-card/80 rounded backdrop-blur-sm">
-                  <button onClick={(e: React.MouseEvent) => openEditDialog(template, e)} className="p-1 text-muted-foreground hover:text-foreground">
+                  <button onClick={(e: React.MouseEvent) => { e.stopPropagation(); openEditDialog(template.id, template.content, template.tags); }} className="p-1 text-muted-foreground hover:text-foreground">
                     <Edit className="w-3.5 h-3.5" />
                   </button>
-                  <button onClick={(e: React.MouseEvent) => handleDelete(template.id, e)} className="p-1 text-destructive hover:text-destructive/80">
+                  <button onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleteId(template.id); }} className="p-1 text-destructive hover:text-destructive/80">
                     <Trash className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -187,7 +167,7 @@ export default function Templates() {
         )}
       </div>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md w-[90%] max-h-[85vh] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>{editingId ? 'Edit Template' : 'New Template'}</DialogTitle>
@@ -199,7 +179,7 @@ export default function Templates() {
                 ref={textareaRef}
                 placeholder="Hi, thanks for reaching out..."
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => setForm(e.target.value, tagsInput)}
                 className="min-h-[120px] resize-none overflow-hidden"
               />
             </div>
@@ -208,12 +188,12 @@ export default function Templates() {
               <Input
                 placeholder="work, recruiting, generic"
                 value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
+                onChange={(e) => setForm(content, e.target.value)}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={closeDialog}>Cancel</Button>
             <Button onClick={handleSave}>Save</Button>
           </DialogFooter>
         </DialogContent>
