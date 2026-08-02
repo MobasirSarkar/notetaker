@@ -10,7 +10,7 @@ export default defineConfig({
         tailwindcss(),
         react(),
         VitePWA({
-            registerType: 'autoUpdate',
+      registerType: 'prompt',
             manifest: {
         name: 'NoteTaker',
         short_name: 'NoteTaker',

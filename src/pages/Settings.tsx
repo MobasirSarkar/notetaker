@@ -87,7 +87,7 @@ export default function Settings() {
             />
           </div>
           <DialogFooter>
-            <Button onClick={handleSyncSubmit} disabled={isSyncing}>
+            <Button onClick={handleSyncSubmit} disabled={isSyncing || !syncPassword.trim()}>
               {isSyncing ? 'Syncing...' : 'Unlock & Sync'}
             </Button>
           </DialogFooter>

@@ -69,7 +69,7 @@ async function handleDecrypt(password: string, b64: string) {
     const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, encrypted);
     return JSON.parse(new TextDecoder().decode(decrypted));
   } catch (e) {
-    throw new Error("DECRYPTION_FAILED");
+    throw new Error("Invalid Master Password. Unable to decrypt your saved S3 credentials.");
   }
 }
 

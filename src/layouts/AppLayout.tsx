@@ -1,6 +1,7 @@
 
 import { Outlet } from 'react-router-dom';
 import { BottomDock } from '@/components/BottomDock';
+import { ReloadPrompt } from '@/components/ReloadPrompt';
 import { Toaster } from '@/components/ui/sonner';
 
 export default function AppLayout() {
@@ -9,6 +10,7 @@ export default function AppLayout() {
       <main className="flex-1 flex flex-col relative w-full h-full min-h-0">
         <Outlet />
       </main>
+      <ReloadPrompt />
       <BottomDock />
       <Toaster />
     </div>

@@ -43,7 +43,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   executeSync: async () => {
     const { promptPasswordFor, syncPassword } = get();
-    if (!promptPasswordFor || !syncPassword) return;
+    if (!promptPasswordFor) return;
+    if (!syncPassword) throw new Error("Master Password is required.");
 
     set({ isSyncing: true });
     try {
