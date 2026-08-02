@@ -17,13 +17,22 @@ export default function Search() {
     
     const matchedNotes = (notes || []).filter(note => {
       // Very basic text search in the json blocks
-      const textMatch = note.content && note.content.toLowerCase().includes(q);
-      const tagMatch = note.tags.some(t => t.toLowerCase().includes(q));
+      let text = note.content || '';
+      try {
+        const parsed = JSON.parse(note.content);
+        if (Array.isArray(parsed)) {
+          text = parsed.map(b => b.content?.map?.((c: Record<string, unknown>) => c.text).join('') || '').join(' ');
+        }
+      } catch (e) {
+        // Keep raw text
+      }
+      const textMatch = text.toLowerCase().includes(q);
+      const tagMatch = note.tags.some((t: string) => t.toLowerCase().includes(q));
       return textMatch || tagMatch;
     });
 
     const matchedTemplates = (templates || []).filter(t => {
-      const textMatch = t.content && t.content.toLowerCase().includes(q);
+      const textMatch = (t.content || '').toLowerCase().includes(q);
       const tagMatch = t.tags.some(tag => tag.toLowerCase().includes(q));
       return textMatch || tagMatch;
     });
@@ -61,7 +70,7 @@ export default function Search() {
                   {results.notes.map(note => (
                     <div 
                       key={note.id}
-                      onClick={() => navigate('/')} // In a real app we'd pass an ID to open it, but our router is simple now
+                      onClick={() => navigate('/', { state: { openNoteId: note.id } })}
                       className="flex items-center p-3 cursor-pointer hover:bg-muted/50 active:bg-muted transition-colors"
                     >
                       <div className="p-2 bg-primary/10 text-primary rounded-md mr-3">

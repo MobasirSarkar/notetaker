@@ -131,7 +131,7 @@ export default function Templates() {
                 onClick={() => handleCopy(template.content)}
                 className="relative flex flex-col p-3 bg-card rounded-xl border shadow-sm cursor-pointer active:scale-95 transition-transform overflow-hidden group"
               >
-                <div className="absolute top-2 right-2 flex opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute top-2 right-2 flex bg-card/80 rounded backdrop-blur-sm">
                   <button onClick={(e: React.MouseEvent) => openEditDialog(template, e)} className="p-1 text-muted-foreground hover:text-foreground">
                     <Edit className="w-3.5 h-3.5" />
                   </button>

@@ -12,7 +12,7 @@ const navItems = [
 
 export function BottomDock() {
   return (
-    <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background border-t border-border flex items-center justify-around px-2 pb-safe">
+    <div className="fixed bottom-0 left-1/2 -translate-x-1/2 z-50 w-full max-w-md h-16 bg-background border-t border-border flex items-center justify-around px-2 pb-safe">
       {navItems.map((item) => (
         <NavLink
           key={item.id}

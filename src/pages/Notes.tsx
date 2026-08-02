@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Plus, ChevronLeft, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNotes } from '@/lib/hooks';
@@ -12,12 +13,21 @@ import "@blocknote/mantine/style.css";
 
 export default function Notes() {
   const { notes, addNote, updateNote, deleteNote } = useNotes();
-  const [activeNote, setActiveNote] = useState<Note | null>(null);
+  const location = useLocation();
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(location.state?.openNoteId || null);
+
+  // Clear the location state so it doesn't reopen on refresh
+  useEffect(() => {
+    if (location.state?.openNoteId) {
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
+
+  const activeNote = notes?.find(n => n.id === activeNoteId) || null;
 
   const handleCreate = async () => {
-    await addNote({ content: '', tags: [] });
-    // Assuming the hook updates live, we could ideally select it, but 
-    // for simplicity, let the user tap it in the list.
+    const newId = await addNote({ content: '', tags: [] });
+    setActiveNoteId(newId);
     toast.success('Note created');
   };
 
@@ -25,7 +35,7 @@ export default function Notes() {
     e.stopPropagation();
     if (confirm('Delete this note?')) {
       deleteNote(id);
-      if (activeNote?.id === id) setActiveNote(null);
+      if (activeNoteId === id) setActiveNoteId(null);
       toast.info('Note deleted');
     }
   };
@@ -34,14 +44,14 @@ export default function Notes() {
     return (
       <NoteEditor 
         note={activeNote} 
-        onBack={() => setActiveNote(null)} 
+        onBack={() => setActiveNoteId(null)} 
         updateNote={updateNote}
       />
     );
   }
 
   return (
-    <div className="flex flex-col h-full bg-muted/20">
+    <div className="flex flex-col h-full min-h-0 bg-muted/20">
       <div className="p-4 bg-background border-b border-border sticky top-0 z-10 flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Notes</h1>
         <Button size="icon" variant="ghost" onClick={handleCreate}>
@@ -67,7 +77,7 @@ export default function Notes() {
                      // Get first block with text
                      const block = parsed.find(b => b.content && b.content.length > 0);
                      if (block) {
-                       preview = block.content.map((c: Record<string, unknown>) => c.text).join('') || "Note";
+                       preview = block.content.map((c: Record<string, unknown>) => c.text || '').join('') || "Note";
                      }
                   }
                 } catch (e) {
@@ -78,7 +88,7 @@ export default function Notes() {
               return (
                 <div
                   key={note.id}
-                  onClick={() => setActiveNote(note)}
+                  onClick={() => setActiveNoteId(note.id)}
                   className="flex items-center justify-between p-4 bg-card rounded-xl border shadow-sm cursor-pointer active:scale-95 transition-transform"
                 >
                   <div className="flex flex-col flex-1 truncate pr-4">

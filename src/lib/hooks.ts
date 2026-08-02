@@ -8,6 +8,7 @@ export function useNotes() {
     const id = crypto.randomUUID();
     const now = Date.now();
     await db.notes.add({ ...note, id, createdAt: now, updatedAt: now });
+    return id;
   };
 
   const updateNote = async (id: string, changes: Partial<Omit<Note, 'id' | 'createdAt'>>) => {
@@ -28,6 +29,7 @@ export function useTemplates() {
     const id = crypto.randomUUID();
     const now = Date.now();
     await db.templates.add({ ...template, id, createdAt: now, updatedAt: now });
+    return id;
   };
 
   const updateTemplate = async (id: string, changes: Partial<Omit<Template, 'id' | 'createdAt'>>) => {
