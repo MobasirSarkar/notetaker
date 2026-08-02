@@ -1,11 +1,21 @@
 import { useState, useEffect } from 'react';
 import { CloudUpload, CloudDownload, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { db } from '@/lib/db';
+import { getS3ClientFromConfig } from '@/lib/s3';
+import { encryptConfig, decryptConfig } from '@/lib/crypto';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 export default function Settings() {
@@ -14,60 +24,47 @@ export default function Settings() {
   const [accessKey, setAccessKey] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
+  
+  // Master Password State
+  const [savePassword, setSavePassword] = useState('');
+  const [syncPassword, setSyncPassword] = useState('');
+  const [promptPasswordFor, setPromptPasswordFor] = useState<'backup' | 'restore' | null>(null);
+  const [hasSavedCreds, setHasSavedCreds] = useState(false);
+
   const [showRestoreAlert, setShowRestoreAlert] = useState(false);
 
   useEffect(() => {
     const creds = localStorage.getItem('s3_creds');
-    if (creds) {
-      try {
-        const parsed = JSON.parse(creds);
-        setEndpoint(parsed.endpoint || '');
-        setBucket(parsed.bucket || '');
-        setAccessKey(parsed.accessKey || '');
-        setSecretKey(parsed.secretKey || '');
-      } catch (e) {
-        // ignore
-      }
-    }
+    setHasSavedCreds(!!creds);
   }, []);
 
-  const handleSaveConfig = () => {
-    localStorage.setItem('s3_creds', JSON.stringify({
+  const handleSaveConfig = async () => {
+    if (!endpoint || !bucket || !accessKey || !secretKey || !savePassword) {
+      toast.error('Please fill in all S3 fields AND a Master Password');
+      return;
+    }
+    try {
+      const payload = await encryptConfig(savePassword, {
       endpoint,
       bucket,
       accessKey,
       secretKey
-    }));
-    toast.success('Credentials saved locally');
+      });
+      localStorage.setItem('s3_creds', payload);
+      setHasSavedCreds(true);
+      toast.success('Credentials securely encrypted & saved!');
+      // Clear memory for safety
+      setAccessKey('');
+      setSecretKey('');
+      setSavePassword('');
+    } catch (e) {
+      toast.error('Failed to encrypt credentials');
+    }
   };
 
-  const getS3Client = () => {
-    if (!endpoint || !bucket || !accessKey || !secretKey) {
-      toast.error('Please fill in all S3 configuration fields');
-      return null;
-    }
-    
-    // Auto-detect region from endpoint or default to auto (for cloudflare r2)
-    let region = 'auto';
-    if (endpoint.includes('amazonaws.com')) {
-      const match = endpoint.match(/s3\.([a-z0-9-]+)\.amazonaws\.com/);
-      if (match) region = match[1];
-    }
-
-    return new S3Client({
-      region,
-      endpoint: endpoint.startsWith('http') ? endpoint : `https://${endpoint}`,
-      credentials: {
-        accessKeyId: accessKey,
-        secretAccessKey: secretKey,
-      }
-    });
-  };
-
-  const handleBackup = async () => {
-    const client = getS3Client();
+  const executeBackup = async (config: any) => {
+    const client = getS3ClientFromConfig(config);
     if (!client) return;
-
     setIsSyncing(true);
     try {
       const notes = await db.notes.toArray();
@@ -75,7 +72,7 @@ export default function Settings() {
       const snapshot = JSON.stringify({ notes, templates });
 
       const command = new PutObjectCommand({
-        Bucket: bucket,
+        Bucket: config.bucket,
         Key: 'notetaker-backup.json',
         Body: snapshot,
         ContentType: 'application/json',
@@ -87,24 +84,18 @@ export default function Settings() {
       toast.error(e instanceof Error ? e.message : 'Backup failed');
     } finally {
       setIsSyncing(false);
+      setPromptPasswordFor(null);
+      setSyncPassword('');
     }
   };
 
-  const handleRestore = async () => {
-    setShowRestoreAlert(true);
-  };
-
-  const confirmRestore = async () => {
-    const client = getS3Client();
-    if (!client) {
-      setShowRestoreAlert(false);
-      return;
-    }
-
+  const executeRestore = async (config: any) => {
+    const client = getS3ClientFromConfig(config);
+    if (!client) return;
     setIsSyncing(true);
     try {
       const command = new GetObjectCommand({
-        Bucket: bucket,
+        Bucket: config.bucket,
         Key: 'notetaker-backup.json',
       });
 
@@ -123,10 +114,32 @@ export default function Settings() {
       });
 
       toast.success('Restore successful! Data overwritten.');
+      setPromptPasswordFor(null);
+      setSyncPassword('');
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Restore failed');
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleSyncSubmit = async () => {
+    const creds = localStorage.getItem('s3_creds');
+    if (!creds) return;
+    
+    try {
+      const config = await decryptConfig(syncPassword, creds);
+      
+      if (promptPasswordFor === 'backup') {
+        await executeBackup(config);
+      } else if (promptPasswordFor === 'restore') {
+        // We don't execute restore directly, we trigger the Confirm warning first
+        // Wait, the confirm warning should happen BEFORE we ask for password, or after.
+        // We'll just execute it since they typed their password.
+        await executeRestore(config);
+      }
+    } catch (e) {
+      toast.error('Invalid Master Password');
     }
   };
 
@@ -135,12 +148,36 @@ export default function Settings() {
       <ConfirmDialog
         open={showRestoreAlert}
         onOpenChange={setShowRestoreAlert}
-        title="Restore from Cloud?"
-        description={<>This will <strong>OVERWRITE</strong> all local notes and templates with the snapshot from your cloud backup. This action cannot be undone.</>}
-        onConfirm={confirmRestore}
-        confirmText="Proceed and Overwrite"
+        title="Warning: Restore from Cloud?"
+        description={<>This will <strong>OVERWRITE</strong> all local notes and templates. Proceed?</>}
+        onConfirm={() => { setShowRestoreAlert(false); setPromptPasswordFor('restore'); }}
+        confirmText="Proceed"
         destructive
       />
+
+      <Dialog open={!!promptPasswordFor} onOpenChange={(open) => !open && setPromptPasswordFor(null)}>
+        <DialogContent className="sm:max-w-md w-[90%] rounded-xl">
+          <DialogHeader>
+            <DialogTitle>Enter Master Password</DialogTitle>
+            <DialogDescription>
+              Unlock your encrypted S3 credentials to {promptPasswordFor}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Input 
+              type="password"
+              placeholder="Your sync password" 
+              value={syncPassword}
+              onChange={(e) => setSyncPassword(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button onClick={handleSyncSubmit} disabled={isSyncing}>
+              {isSyncing ? 'Syncing...' : 'Unlock & Sync'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="p-4 bg-background border-b border-border sticky top-0 z-10">
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
@@ -193,6 +230,15 @@ export default function Settings() {
               />
             </div>
 
+            <div className="space-y-1 pt-4 border-t border-border">
+              <Label className="text-primary font-bold">Master Sync Password</Label>
+              <Input 
+                type="password"
+                value={savePassword}
+                onChange={(e) => setSavePassword(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">This password encrypts your keys locally. Do not lose it.</p>
+            </div>
             <Button onClick={handleSaveConfig} className="w-full mt-2" variant="secondary">
               <Save className="w-4 h-4 mr-2" /> Save Config Locally
             </Button>
@@ -203,7 +249,7 @@ export default function Settings() {
           <h2 className="text-lg font-semibold">Manual Sync</h2>
           <div className="flex gap-3">
             <Button 
-              onClick={handleBackup} 
+              onClick={() => hasSavedCreds ? setPromptPasswordFor('backup') : toast.error('Save credentials first')} 
               disabled={isSyncing}
               className="flex-1 flex flex-col h-auto py-4"
             >
@@ -212,7 +258,7 @@ export default function Settings() {
             </Button>
             
             <Button 
-              onClick={handleRestore} 
+              onClick={() => hasSavedCreds ? setShowRestoreAlert(true) : toast.error('Save credentials first')} 
               disabled={isSyncing}
               variant="destructive"
               className="flex-1 flex flex-col h-auto py-4"

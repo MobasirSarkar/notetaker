@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Plus, Edit, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTemplates } from '@/lib/hooks';
@@ -28,6 +28,16 @@ export default function Templates() {
   const [content, setContent] = useState('');
   const [tagsInput, setTagsInput] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-resize textarea to fit content and eliminate nested scrolling on mobile
+  useEffect(() => {
+    if (isDialogOpen && textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    }
+  }, [content, isDialogOpen]);
 
   // Extract unique tags
   const allTags = Array.from(new Set(templates?.flatMap((t) => t.tags) || [])).sort();
@@ -177,7 +187,7 @@ export default function Templates() {
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md w-[90%] rounded-xl">
+        <DialogContent className="sm:max-w-md w-[90%] max-h-[85vh] overflow-y-auto rounded-xl">
           <DialogHeader>
             <DialogTitle>{editingId ? 'Edit Template' : 'New Template'}</DialogTitle>
           </DialogHeader>
@@ -185,10 +195,11 @@ export default function Templates() {
             <div className="space-y-2">
               <Label>Content</Label>
               <Textarea
+                ref={textareaRef}
                 placeholder="Hi, thanks for reaching out..."
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="min-h-[120px]"
+                className="min-h-[120px] resize-none overflow-hidden"
               />
             </div>
             <div className="space-y-2">
